@@ -23,7 +23,7 @@
       --grad-primary: linear-gradient(125deg, #2563eb 0%, #0284c7 52%, #22d3ee 100%);
       --grad-soft: linear-gradient(135deg, rgba(224, 242, 254, 0.9), rgba(240, 249, 255, 0.72));
       --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
-      --sidebar-w: 316px;
+      --sidebar-w: 326px;
       --shadow-glass: 0 18px 44px rgba(14, 116, 144, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.9);
       --font-display: "Space Grotesk", "Plus Jakarta Sans", system-ui, sans-serif;
       --font-body: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
@@ -149,17 +149,20 @@
       backdrop-filter: blur(12px); line-height: 1.6; animation: cardEnter 0.4s var(--ease-smooth) both;
     }
 
+    /* Group wrapper for Parent + Sub-buttons */
+    .nav-group { display: flex; flex-direction: column; }
+
     .nav-card {
-      position: relative; display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 20px;
+      position: relative; display: flex; align-items: center; gap: 6px; padding: 10px 12px; border-radius: 20px;
       background: var(--glass-card); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
       border: 1px solid var(--glass-border); box-shadow: 0 8px 20px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.85);
       animation: cardEnter 0.38s var(--ease-smooth) both;
       transition: transform 0.26s var(--ease-smooth), background 0.24s ease, border-color 0.24s ease, box-shadow 0.26s ease;
     }
-    .nav-card:hover { transform: translateX(4px); background: var(--glass-card-hover); border-color: rgba(2, 132, 199, 0.42); box-shadow: 0 12px 26px rgba(2, 132, 199, 0.14); }
+    .nav-card:hover { transform: translateX(3px); background: var(--glass-card-hover); border-color: rgba(2, 132, 199, 0.42); box-shadow: 0 12px 26px rgba(2, 132, 199, 0.14); }
     .nav-card.active { background: rgba(255, 255, 255, 0.92); border-color: rgba(2, 132, 199, 0.72); box-shadow: 0 14px 28px rgba(2, 132, 199, 0.2); }
 
-    .nav-link { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--ink); }
+    .nav-link { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; text-decoration: none; color: var(--ink); }
     .nav-icon {
       font-family: var(--font-display); width: 36px; height: 36px; border-radius: 14px;
       background: var(--accent-soft); color: var(--accent); border: 1px solid rgba(2, 132, 199, 0.22);
@@ -170,16 +173,61 @@
     .nav-card.active .nav-icon { background: var(--grad-primary); color: #fff; border-color: rgba(255,255,255,0.55); }
     .nav-label { font-size: 13.5px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+    .expand-btn {
+      width: 26px; height: 26px; border-radius: 9px; border: 1px solid transparent;
+      background: rgba(2, 132, 199, 0.08); color: var(--accent); font-size: 11px;
+      display: grid; place-items: center; cursor: pointer; flex-shrink: 0;
+      transition: transform 0.26s var(--ease-smooth), background 0.2s ease;
+    }
+    .expand-btn:hover { background: rgba(2, 132, 199, 0.16); }
+    .nav-group.expanded > .nav-card .expand-btn { transform: rotate(180deg); }
+
     .nav-dot { width: 8px; height: 8px; border-radius: 999px; background: rgba(92, 118, 141, 0.35); flex-shrink: 0; transition: transform 0.25s var(--ease-smooth), background 0.25s ease, box-shadow 0.25s ease; }
     .nav-card.active .nav-dot { background: var(--accent); transform: scale(1.25); box-shadow: 0 0 0 4px rgba(2, 132, 199, 0.2); }
 
-    .admin-actions { display: flex; gap: 4px; flex-shrink: 0; opacity: 0; transform: translateX(6px); pointer-events: none; transition: opacity 0.22s ease, transform 0.25s var(--ease-smooth); }
-    body.admin-mode .admin-actions { opacity: 1; transform: translateX(0); pointer-events: auto; }
+    .admin-actions { display: none; gap: 3px; flex-shrink: 0; }
+    body.admin-mode .admin-actions { display: flex; animation: cardEnter 0.22s var(--ease-smooth); }
     body.admin-mode .nav-dot { display: none; }
 
-    .icon-btn { width: 28px; height: 28px; border-radius: 10px; border: 1px solid var(--glass-border); background: rgba(255, 255, 255, 0.85); color: var(--ink); font-size: 12px; cursor: pointer; transition: transform 0.18s var(--ease-smooth), background 0.18s ease; }
+    .icon-btn { width: 26px; height: 26px; border-radius: 9px; border: 1px solid var(--glass-border); background: rgba(255, 255, 255, 0.88); color: var(--ink); font-size: 11.5px; cursor: pointer; display: grid; place-items: center; transition: transform 0.18s var(--ease-smooth), background 0.18s ease, color 0.18s ease; }
     .icon-btn:hover { transform: scale(1.08); background: #fff; }
+    .icon-btn.add { color: var(--accent); font-weight: 800; font-size: 14px; }
     .icon-btn.del { color: var(--danger); }
+
+    /* Sub-links accordion */
+    .sub-wrap {
+      display: grid; grid-template-rows: 0fr; opacity: 0;
+      transition: grid-template-rows 0.32s var(--ease-smooth), opacity 0.26s ease;
+      overflow: hidden;
+    }
+    .nav-group.expanded .sub-wrap { grid-template-rows: 1fr; opacity: 1; }
+    .sub-inner {
+      min-height: 0; overflow: hidden;
+      margin: 0 0 0 22px; padding: 0 0 0 12px;
+      border-left: 2px solid rgba(2, 132, 199, 0.24);
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .nav-group.expanded .sub-inner { padding-top: 7px; padding-bottom: 2px; }
+
+    .sub-card {
+      display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 15px;
+      background: rgba(255, 255, 255, 0.56); border: 1px solid rgba(255, 255, 255, 0.78);
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.03);
+      transition: transform 0.22s var(--ease-smooth), background 0.2s ease, border-color 0.2s ease;
+    }
+    .sub-card:hover { transform: translateX(3px); background: rgba(255, 255, 255, 0.86); border-color: rgba(2, 132, 199, 0.38); }
+    .sub-card.active { background: rgba(255, 255, 255, 0.94); border-color: rgba(2, 132, 199, 0.65); box-shadow: 0 8px 18px rgba(2, 132, 199, 0.14); }
+
+    .sub-link { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; text-decoration: none; color: var(--ink); }
+    .sub-icon {
+      font-family: var(--font-display); width: 28px; height: 28px; border-radius: 10px;
+      background: rgba(2, 132, 199, 0.1); color: var(--accent);
+      display: grid; place-items: center; font-size: 10px; font-weight: 700; flex-shrink: 0;
+    }
+    .sub-card.active .sub-icon { background: var(--grad-primary); color: #fff; }
+    .sub-label { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sub-card .nav-dot { width: 6px; height: 6px; }
+    .sub-card.active .nav-dot { background: var(--accent); box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.2); }
 
     .sidebar-footer { padding: 10px 14px; border-top: 1px solid var(--glass-border); background: rgba(255, 255, 255, 0.56); backdrop-filter: blur(14px); display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11.5px; font-weight: 500; color: var(--muted); }
     .footer-btns { display: flex; gap: 6px; }
@@ -274,10 +322,10 @@
         <div class="admin-inner">
           <h3>Pintasan Baharu</h3>
           <form class="admin-grid" id="addForm">
-            <input id="newTitle" type="text" placeholder="Tajuk ringkas (cth: Semakan eZpay)" required />
+            <input id="newTitle" type="text" placeholder="Tajuk ringkas (cth: INVENTERA)" required />
             <input id="newUrl" type="url" placeholder="https://..." required />
             <div class="admin-row">
-              <input id="newBadge" type="text" maxlength="3" placeholder="Kod (EZ)" />
+              <input id="newBadge" type="text" maxlength="3" placeholder="Kod (IN)" />
               <button class="btn-grad" type="submit">+ Tambah</button>
             </div>
           </form>
@@ -313,7 +361,7 @@
           <div class="empty-box">
             <span class="empty-kicker">Workspace Kosong</span>
             <h2>Bina Direktori Pasukan Anda</h2>
-            <p>Aktifkan <strong>Mod Admin</strong> di sidebar untuk menambah pintasan — setiap modul akan dibuka terus di kanvas ini.</p>
+            <p>Aktifkan <strong>Mod Admin</strong> di sidebar untuk menambah pintasan dan sub-pautan — setiap modul akan dibuka terus di kanvas ini.</p>
           </div>
         </div>
 
@@ -352,7 +400,7 @@
     </div>
   </div>
 
-  <!-- Modal Kemaskini Pintasan -->
+  <!-- Modal Kemaskini Pintasan Utama -->
   <div class="modal-backdrop" id="editModal">
     <div class="modal">
       <h2>Kemaskini Pintasan</h2>
@@ -372,18 +420,47 @@
     </div>
   </div>
 
+  <!-- Modal Tambah / Kemaskini Sub-Pautan -->
+  <div class="modal-backdrop" id="subModal">
+    <div class="modal">
+      <h2 id="subModalTitle">Tambah Sub-Pautan</h2>
+      <p class="modal-desc" id="subModalDesc">Di bawah modul induk</p>
+      <form id="subForm">
+        <input type="hidden" id="subParentId" />
+        <input type="hidden" id="subId" />
+        <label for="subTitle">Tajuk Sub-Pautan</label>
+        <input id="subTitle" type="text" placeholder="cth: Rekod Laptop" required />
+        <label for="subUrl">URL</label>
+        <input id="subUrl" type="url" placeholder="https://..." required />
+        <label for="subBadge">Kod Ikon (maks 3 aksara)</label>
+        <input id="subBadge" type="text" maxlength="3" placeholder="LP" />
+        <div class="modal-actions">
+          <button class="btn-ghost" type="button" id="cancelSub">Batal</button>
+          <button class="btn-grad" type="submit">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script>
     const STORAGE_KEY = "umkb_portal_links_v5";
     const ADMIN_PIN = "4569";
     const SYNC_API_URL = "https://script.google.com/macros/s/AKfycbyPWXl562ZTv7PZiHLIVzcJ63w-uJCSQvuoGAg0-jrBBqkjv01Q1ThwzNKo_JnI1eTegA/exec";
     const SYNC_INTERVAL_MS = 30000;
 
+    function normalizeLinks(arr) {
+      if (!Array.isArray(arr)) return [];
+      return arr.map(item => ({
+        ...item,
+        children: Array.isArray(item.children) ? item.children : []
+      }));
+    }
+
     function loadCache() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return [];
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed : [];
+        return normalizeLinks(JSON.parse(raw));
       } catch {
         return [];
       }
@@ -399,8 +476,19 @@
       return fallbackTitle.trim().split(/\s+/).map(w => w[0]).join("").toUpperCase().slice(0, 2) || "LN";
     }
 
+    function findItemById(id) {
+      for (const parent of links) {
+        if (parent.id === id) return { item: parent, parent: null };
+        for (const sub of parent.children || []) {
+          if (sub.id === id) return { item: sub, parent };
+        }
+      }
+      return null;
+    }
+
     let links = loadCache();
     let activeId = links[0]?.id || "";
+    let expandedIds = new Set();
     let isAdmin = false;
     let verifiedPin = "";
 
@@ -427,6 +515,11 @@
     const editModal = document.getElementById("editModal");
     const editForm = document.getElementById("editForm");
     const cancelEdit = document.getElementById("cancelEdit");
+    const subModal = document.getElementById("subModal");
+    const subModalTitle = document.getElementById("subModalTitle");
+    const subModalDesc = document.getElementById("subModalDesc");
+    const subForm = document.getElementById("subForm");
+    const cancelSub = document.getElementById("cancelSub");
 
     function closeSidebar() { sidebar.classList.remove("open"); backdrop.classList.remove("show"); }
 
@@ -461,10 +554,12 @@
     });
 
     function syncViewer() {
-      const active = links.find(x => x.id === activeId);
-      if (active) {
-        setTitleSmooth(active.title);
-        loadFrameSmooth(active.url);
+      const found = findItemById(activeId);
+      if (found) {
+        const displayTitle = found.parent ? `${found.parent.title} • ${found.item.title}` : found.item.title;
+        if (found.parent) expandedIds.add(found.parent.id);
+        setTitleSmooth(displayTitle);
+        loadFrameSmooth(found.item.url);
       } else {
         setTitleSmooth("Kanvas Sedia");
         portalFrame.classList.remove("ready");
@@ -484,9 +579,9 @@
         const res = await fetch(`${SYNC_API_URL}?action=list`, { cache: "no-store" });
         const data = await res.json();
         if (data && data.ok && Array.isArray(data.links)) {
-          links = data.links;
+          links = normalizeLinks(data.links);
           saveCache(links);
-          if (!links.some(x => x.id === activeId)) {
+          if (!findItemById(activeId)) {
             activeId = links[0]?.id || "";
             syncViewer();
           }
@@ -515,7 +610,7 @@
         });
         const data = await res.json();
         if (data && data.ok && Array.isArray(data.links)) {
-          links = data.links;
+          links = normalizeLinks(data.links);
           saveCache(links);
           render();
           syncStatus.textContent = "Disegerak";
@@ -539,12 +634,25 @@
         return;
       }
 
-      const filtered = links.filter(item =>
-        item.title.toLowerCase().includes(query) ||
-        (item.badge || "").toLowerCase().includes(query)
-      );
+      links.forEach((item, idx) => {
+        const children = Array.isArray(item.children) ? item.children : [];
+        const parentMatch = !query ||
+          item.title.toLowerCase().includes(query) ||
+          (item.badge || "").toLowerCase().includes(query);
 
-      filtered.forEach((item, idx) => {
+        const matchingChildren = query
+          ? children.filter(sub =>
+              sub.title.toLowerCase().includes(query) ||
+              (sub.badge || "").toLowerCase().includes(query)
+            )
+          : children;
+
+        if (!parentMatch && !matchingChildren.length) return;
+
+        const isExpanded = (query && matchingChildren.length > 0) || expandedIds.has(item.id);
+        const group = document.createElement("div");
+        group.className = "nav-group" + (isExpanded && children.length ? " expanded" : "");
+
         const card = document.createElement("div");
         card.className = "nav-card" + (item.id === activeId ? " active" : "");
         card.style.animationDelay = `${Math.min(idx * 35, 280)}ms`;
@@ -560,6 +668,7 @@
         `;
         a.addEventListener("click", () => {
           activeId = item.id;
+          if (children.length) expandedIds.add(item.id);
           setTitleSmooth(item.title);
           portalFrame.classList.remove("ready");
           portalFrame.style.display = "block";
@@ -568,18 +677,50 @@
           closeSidebar();
         });
 
+        card.appendChild(a);
+
+        if (children.length) {
+          const expandBtn = document.createElement("button");
+          expandBtn.type = "button";
+          expandBtn.className = "expand-btn";
+          expandBtn.title = isExpanded ? "Tutup sub-menu" : "Buka sub-menu";
+          expandBtn.textContent = "▾";
+          expandBtn.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (expandedIds.has(item.id)) expandedIds.delete(item.id);
+            else expandedIds.add(item.id);
+            render();
+          });
+          card.appendChild(expandBtn);
+        }
+
         const dot = document.createElement("span");
         dot.className = "nav-dot";
+        card.appendChild(dot);
 
         const actions = document.createElement("div");
         actions.className = "admin-actions";
+
+        const addSubBtn = document.createElement("button");
+        addSubBtn.type = "button";
+        addSubBtn.className = "icon-btn add";
+        addSubBtn.title = "Tambah sub-pautan";
+        addSubBtn.textContent = "+";
+        addSubBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (isAdmin) openSubModal(item, null);
+        });
 
         const editBtn = document.createElement("button");
         editBtn.type = "button";
         editBtn.className = "icon-btn";
         editBtn.title = "Kemaskini pintasan";
         editBtn.textContent = "✎";
-        editBtn.addEventListener("click", (e) => { e.stopPropagation(); if (isAdmin) openEditModal(item); });
+        editBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (isAdmin) openEditModal(item);
+        });
 
         const delBtn = document.createElement("button");
         delBtn.type = "button";
@@ -590,14 +731,92 @@
           e.stopPropagation();
           if (!isAdmin) return;
           links = links.filter(x => x.id !== item.id);
-          if (activeId === item.id) { activeId = links[0]?.id || ""; syncViewer(); }
+          expandedIds.delete(item.id);
+          if (!findItemById(activeId)) { activeId = links[0]?.id || ""; syncViewer(); }
           render();
           await mutateCloud("delete", { id: item.id });
         });
 
-        actions.append(editBtn, delBtn);
-        card.append(a, dot, actions);
-        navLinksEl.appendChild(card);
+        actions.append(addSubBtn, editBtn, delBtn);
+        card.appendChild(actions);
+        group.appendChild(card);
+
+        // Render sub-links container
+        if (children.length) {
+          const subWrap = document.createElement("div");
+          subWrap.className = "sub-wrap";
+          const subInner = document.createElement("div");
+          subInner.className = "sub-inner";
+
+          const listToShow = query ? (matchingChildren.length ? matchingChildren : children) : children;
+          listToShow.forEach(sub => {
+            const subCard = document.createElement("div");
+            subCard.className = "sub-card" + (sub.id === activeId ? " active" : "");
+
+            const sa = document.createElement("a");
+            sa.className = "sub-link";
+            sa.href = sub.url;
+            sa.target = "portalFrame";
+            sa.title = `${item.title} • ${sub.title}`;
+            sa.innerHTML = `
+              <span class="sub-icon" aria-hidden="true">${makeBadge(sub.badge, sub.title)}</span>
+              <span class="sub-label">${sub.title}</span>
+            `;
+            sa.addEventListener("click", () => {
+              activeId = sub.id;
+              expandedIds.add(item.id);
+              setTitleSmooth(`${item.title} • ${sub.title}`);
+              portalFrame.classList.remove("ready");
+              portalFrame.style.display = "block";
+              emptyViewer.style.display = "none";
+              render();
+              closeSidebar();
+            });
+
+            const sDot = document.createElement("span");
+            sDot.className = "nav-dot";
+
+            const sActions = document.createElement("div");
+            sActions.className = "admin-actions";
+
+            const sEditBtn = document.createElement("button");
+            sEditBtn.type = "button";
+            sEditBtn.className = "icon-btn";
+            sEditBtn.title = "Kemaskini sub-pautan";
+            sEditBtn.textContent = "✎";
+            sEditBtn.addEventListener("click", (e) => {
+              e.stopPropagation();
+              if (isAdmin) openSubModal(item, sub);
+            });
+
+            const sDelBtn = document.createElement("button");
+            sDelBtn.type = "button";
+            sDelBtn.className = "icon-btn del";
+            sDelBtn.title = "Buang sub-pautan";
+            sDelBtn.textContent = "✕";
+            sDelBtn.addEventListener("click", async (e) => {
+              e.stopPropagation();
+              if (!isAdmin) return;
+              const updatedParent = {
+                ...item,
+                children: (item.children || []).filter(c => c.id !== sub.id)
+              };
+              links = links.map(x => x.id === item.id ? updatedParent : x);
+              if (activeId === sub.id) { activeId = item.id; syncViewer(); }
+              render();
+              await mutateCloud("update", { item: updatedParent });
+            });
+
+            sActions.append(sEditBtn, sDelBtn);
+            subCard.append(sa, sDot, sActions);
+            subInner.appendChild(subCard);
+          });
+
+          subWrap.appendChild(subInner);
+          group.appendChild(subWrap);
+        }
+
+        navLinksEl.appendChild(group);
       });
     }
 
@@ -609,6 +828,18 @@
       editModal.classList.add("show");
     }
 
+    function openSubModal(parent, sub) {
+      document.getElementById("subParentId").value = parent.id;
+      document.getElementById("subId").value = sub ? sub.id : "";
+      document.getElementById("subTitle").value = sub ? sub.title : "";
+      document.getElementById("subUrl").value = sub ? sub.url : "";
+      document.getElementById("subBadge").value = sub ? (sub.badge || "") : "";
+      subModalTitle.textContent = sub ? "Kemaskini Sub-Pautan" : "Tambah Sub-Pautan";
+      subModalDesc.textContent = `Di bawah modul: ${parent.title}`;
+      subModal.classList.add("show");
+      setTimeout(() => document.getElementById("subTitle").focus(), 60);
+    }
+
     editForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!isAdmin) return;
@@ -618,16 +849,51 @@
       const badge = makeBadge(document.getElementById("editBadge").value, title);
       if (!title || !url) return;
 
-      const updated = { id, title, url, badge };
-      links = links.map(item => item.id === id ? { ...item, ...updated } : item);
+      const existing = links.find(item => item.id === id);
+      const updated = { id, title, url, badge, children: existing?.children || [] };
+      links = links.map(item => item.id === id ? updated : item);
       if (activeId === id) syncViewer();
       editModal.classList.remove("show");
       render();
       await mutateCloud("update", { item: updated });
     });
 
+    subForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!isAdmin) return;
+      const parentId = document.getElementById("subParentId").value;
+      const subId = document.getElementById("subId").value;
+      const title = document.getElementById("subTitle").value.trim();
+      const url = document.getElementById("subUrl").value.trim();
+      const badge = makeBadge(document.getElementById("subBadge").value, title);
+      if (!parentId || !title || !url) return;
+
+      const parent = links.find(x => x.id === parentId);
+      if (!parent) return;
+
+      let nextChildren;
+      if (subId) {
+        nextChildren = (parent.children || []).map(c => c.id === subId ? { id: subId, title, url, badge } : c);
+        if (activeId === subId) setTitleSmooth(`${parent.title} • ${title}`);
+      } else {
+        const newSub = { id: "sub_" + Date.now(), title, url, badge };
+        nextChildren = [...(parent.children || []), newSub];
+        activeId = newSub.id;
+      }
+
+      const updatedParent = { ...parent, children: nextChildren };
+      links = links.map(x => x.id === parentId ? updatedParent : x);
+      expandedIds.add(parentId);
+      subModal.classList.remove("show");
+      if (!subId) syncViewer();
+      render();
+      await mutateCloud("update", { item: updatedParent });
+    });
+
     cancelEdit.addEventListener("click", () => editModal.classList.remove("show"));
     editModal.addEventListener("click", (e) => { if (e.target === editModal) editModal.classList.remove("show"); });
+    cancelSub.addEventListener("click", () => subModal.classList.remove("show"));
+    subModal.addEventListener("click", (e) => { if (e.target === subModal) subModal.classList.remove("show"); });
 
     addForm.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -637,7 +903,7 @@
       const badge = makeBadge(document.getElementById("newBadge").value, title);
       if (!title || !url) return;
 
-      const newItem = { id: "lnk_" + Date.now(), title, url, badge };
+      const newItem = { id: "lnk_" + Date.now(), title, url, badge, children: [] };
       links.push(newItem);
       activeId = newItem.id;
       syncViewer();
@@ -689,6 +955,7 @@
       if (!isAdmin) { promptAuth(); return; }
       links = [];
       activeId = "";
+      expandedIds.clear();
       syncViewer();
       render();
       await mutateCloud("clear");

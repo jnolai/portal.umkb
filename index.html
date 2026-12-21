@@ -245,7 +245,7 @@
     .sub-card.active .nav-dot { background: var(--accent); box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.2); }
 
     .sidebar-footer { padding: 10px 14px; border-top: 1px solid var(--glass-border); background: rgba(255, 255, 255, 0.56); backdrop-filter: blur(14px); display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11.5px; font-weight: 500; color: var(--muted); }
-    .footer-btns { display: flex; gap: 6px; }
+    .footer-btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 
     .viewer-wrap { position: relative; z-index: 10; flex: 1; display: flex; flex-direction: column; height: 100vh; min-width: 0; padding: 14px 16px 16px 14px; }
     .viewer-card { flex: 1; display: flex; flex-direction: column; background: rgba(255, 255, 255, 0.68); backdrop-filter: blur(24px) saturate(160%); -webkit-backdrop-filter: blur(24px) saturate(160%); border: 1px solid var(--glass-border); border-radius: 28px; box-shadow: var(--shadow-glass); overflow: hidden; }
@@ -353,6 +353,7 @@
       <div class="sidebar-footer">
         <span>JnolAi • DBKL</span>
         <div class="footer-btns">
+          <button class="btn-ghost" id="exportJsonBtn" type="button" title="Salin JSON pautan">JSON</button>
           <button class="btn-ghost" id="clearAllBtn" type="button" title="Kosongkan semua pautan">Kosongkan</button>
           <button class="btn-grad" id="reloadBtn" type="button">Segar Semula</button>
         </div>
@@ -460,16 +461,49 @@
 
   <script>
     const STORAGE_KEY = "umkb_portal_links_v5";
+    const EXPANDED_KEY = "umkb_portal_expanded_v1";
     const ADMIN_PIN = "4569";
     const SYNC_API_URL = "https://script.google.com/macros/s/AKfycbyPWXl562ZTv7PZiHLIVzcJ63w-uJCSQvuoGAg0-jrBBqkjv01Q1ThwzNKo_JnI1eTegA/exec";
     const SYNC_INTERVAL_MS = 30000;
 
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function parseChildren(rawChildren) {
+      let arr = rawChildren;
+      if (typeof arr === "string") {
+        try { arr = JSON.parse(arr); } catch { arr = []; }
+      }
+      if (!Array.isArray(arr)) return [];
+      return arr
+        .filter(c => c && typeof c === "object")
+        .map(c => ({
+          id: String(c.id || "sub_" + Math.random().toString(36).slice(2, 8)),
+          title: String(c.title || ""),
+          url: String(c.url || ""),
+          badge: String(c.badge || ""),
+          updatedAt: Number(c.updatedAt || 0)
+        }));
+    }
+
     function normalizeLinks(arr) {
       if (!Array.isArray(arr)) return [];
-      return arr.map(item => ({
-        ...item,
-        children: Array.isArray(item.children) ? item.children : []
-      }));
+      return arr
+        .filter(item => item && typeof item === "object")
+        .map(item => ({
+          id: String(item.id || "lnk_" + Math.random().toString(36).slice(2, 8)),
+          title: String(item.title || ""),
+          url: String(item.url || ""),
+          badge: String(item.badge || ""),
+          updatedAt: Number(item.updatedAt || 0),
+          children: parseChildren(item.children ?? item.children_json ?? item.sublinks)
+        }));
     }
 
     function loadCache() {
@@ -484,6 +518,19 @@
 
     function saveCache(list) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    }
+
+    function loadExpanded() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(EXPANDED_KEY) || "[]");
+        return new Set(Array.isArray(raw) ? raw : []);
+      } catch {
+        return new Set();
+      }
+    }
+
+    function saveExpanded(set) {
+      localStorage.setItem(EXPANDED_KEY, JSON.stringify([...set]));
     }
 
     function makeBadge(text, fallbackTitle) {
@@ -504,10 +551,12 @@
 
     let links = loadCache();
     let activeId = links[0]?.id || "";
-    let expandedIds = new Set();
+    let expandedIds = loadExpanded();
     let isAdmin = false;
     let verifiedPin = "";
     let dragState = null;
+    let isMutating = false;
+    let lastMutationTime = 0;
 
     const navLinksEl = document.getElementById("navLinks");
     const portalFrame = document.getElementById("portalFrame");
@@ -523,6 +572,7 @@
     const adminPanel = document.getElementById("adminPanel");
     const addForm = document.getElementById("addForm");
     const reloadBtn = document.getElementById("reloadBtn");
+    const exportJsonBtn = document.getElementById("exportJsonBtn");
     const clearAllBtn = document.getElementById("clearAllBtn");
     const authModal = document.getElementById("authModal");
     const authForm = document.getElementById("authForm");
@@ -575,7 +625,10 @@
       const found = findItemById(activeId);
       if (found) {
         const displayTitle = found.parent ? `${found.parent.title} • ${found.item.title}` : found.item.title;
-        if (found.parent) expandedIds.add(found.parent.id);
+        if (found.parent) {
+          expandedIds.add(found.parent.id);
+          saveExpanded(expandedIds);
+        }
         setTitleSmooth(displayTitle);
         loadFrameSmooth(found.item.url);
       } else {
@@ -587,18 +640,40 @@
       }
     }
 
-    async function fetchCloudLinks() {
+    function mergeCloudWithLocal(cloudList) {
+      const normalized = normalizeLinks(cloudList);
+      const localMap = new Map(links.map(x => [x.id, x]));
+      // Jika ada perubahan lokal yang lebih baru dalam 20 saat terakhir, kekalkan children/item lokal
+      if (Date.now() - lastMutationTime < 20000) {
+        return links;
+      }
+      return normalized.map(cItem => {
+        const local = localMap.get(cItem.id);
+        if (!local) return cItem;
+        const cChildren = cItem.children || [];
+        const lChildren = local.children || [];
+        if (cChildren.length === 0 && lChildren.length > 0 && (local.updatedAt || 0) >= (cItem.updatedAt || 0)) {
+          return { ...cItem, children: lChildren };
+        }
+        return cItem;
+      });
+    }
+
+    async function fetchCloudLinks(force = false) {
       if (!SYNC_API_URL) {
         syncStatus.textContent = "Lokal Sahaja";
         return;
       }
-      if (isAdmin) return;
+      if (isAdmin || isMutating) return;
+      if (!force && Date.now() - lastMutationTime < 15000) return;
+
       syncStatus.textContent = "Menyegerak...";
       try {
-        const res = await fetch(`${SYNC_API_URL}?action=list`, { cache: "no-store" });
+        const res = await fetch(`${SYNC_API_URL}?action=list&_=${Date.now()}`, { cache: "no-store" });
         const data = await res.json();
-        if (data && data.ok && Array.isArray(data.links)) {
-          links = normalizeLinks(data.links);
+        const rawList = Array.isArray(data?.links) ? data.links : (Array.isArray(data?.data) ? data.data : null);
+        if (data && data.ok && rawList) {
+          links = force ? normalizeLinks(rawList) : mergeCloudWithLocal(rawList);
           saveCache(links);
           if (!findItemById(activeId)) {
             activeId = links[0]?.id || "";
@@ -620,24 +695,44 @@
         syncStatus.textContent = "Lokal Sahaja";
         return;
       }
+      isMutating = true;
+      lastMutationTime = Date.now();
       syncStatus.textContent = "Menyimpan...";
       try {
+        const payloadLinks = normalizeLinks(links);
         const res = await fetch(SYNC_API_URL, {
           method: "POST",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({ action, pin: verifiedPin || ADMIN_PIN, links, ...extra })
+          body: JSON.stringify({
+            action,
+            pin: verifiedPin || ADMIN_PIN,
+            links: payloadLinks,
+            ...extra
+          })
         });
         const data = await res.json();
-        if (data && data.ok && Array.isArray(data.links)) {
-          links = normalizeLinks(data.links);
+        const rawList = Array.isArray(data?.links) ? data.links : (Array.isArray(data?.data) ? data.data : null);
+        if (data && data.ok && rawList) {
+          const serverNormalized = normalizeLinks(rawList);
+          // Lindungi sub-pautan jika Apps Script tidak memulangkan children_json dengan betul
+          const hasAnyServerChildren = serverNormalized.some(x => (x.children || []).length > 0);
+          const hasAnyLocalChildren = payloadLinks.some(x => (x.children || []).length > 0);
+          if (hasAnyLocalChildren && !hasAnyServerChildren && action !== "clear") {
+            links = payloadLinks;
+            syncStatus.textContent = "Lokal (Semak GAS)";
+          } else {
+            links = serverNormalized;
+            syncStatus.textContent = "Disegerak";
+          }
           saveCache(links);
           render();
-          syncStatus.textContent = "Disegerak";
         } else {
-          syncStatus.textContent = "Semak PIN";
+          syncStatus.textContent = data?.error ? `Ralat: ${data.error}` : "Semak PIN";
         }
       } catch {
         syncStatus.textContent = "Ralat Simpan";
+      } finally {
+        isMutating = false;
       }
     }
 
@@ -656,10 +751,10 @@
       if (toIdx < 0 || toIdx >= arr.length || fromIdx === toIdx) return;
       const [moved] = arr.splice(fromIdx, 1);
       arr.splice(toIdx, 0, moved);
-      const updatedParent = { ...parent, children: arr };
+      const updatedParent = { ...parent, children: arr, updatedAt: Date.now() };
       links = links.map(x => x.id === parentId ? updatedParent : x);
       render();
-      await mutateCloud("reorder", { item: updatedParent });
+      await mutateCloud("update", { item: updatedParent });
     }
 
     function clearDragHighlights() {
@@ -751,12 +846,15 @@
         a.target = "portalFrame";
         a.title = item.title;
         a.innerHTML = `
-          <span class="nav-icon" aria-hidden="true">${makeBadge(item.badge, item.title)}</span>
-          <span class="nav-label">${item.title}</span>
+          <span class="nav-icon" aria-hidden="true">${escapeHtml(makeBadge(item.badge, item.title))}</span>
+          <span class="nav-label">${escapeHtml(item.title)}</span>
         `;
         a.addEventListener("click", () => {
           activeId = item.id;
-          if (children.length) expandedIds.add(item.id);
+          if (children.length) {
+            expandedIds.add(item.id);
+            saveExpanded(expandedIds);
+          }
           setTitleSmooth(item.title);
           portalFrame.classList.remove("ready");
           portalFrame.style.display = "block";
@@ -777,6 +875,7 @@
             e.stopPropagation();
             if (expandedIds.has(item.id)) expandedIds.delete(item.id);
             else expandedIds.add(item.id);
+            saveExpanded(expandedIds);
             render();
           });
           card.appendChild(expandBtn);
@@ -829,6 +928,7 @@
           if (!isAdmin) return;
           links = links.filter(x => x.id !== item.id);
           expandedIds.delete(item.id);
+          saveExpanded(expandedIds);
           if (!findItemById(activeId)) { activeId = links[0]?.id || ""; syncViewer(); }
           render();
           await mutateCloud("delete", { id: item.id });
@@ -894,12 +994,13 @@
             sa.target = "portalFrame";
             sa.title = `${item.title} • ${sub.title}`;
             sa.innerHTML = `
-              <span class="sub-icon" aria-hidden="true">${makeBadge(sub.badge, sub.title)}</span>
-              <span class="sub-label">${sub.title}</span>
+              <span class="sub-icon" aria-hidden="true">${escapeHtml(makeBadge(sub.badge, sub.title))}</span>
+              <span class="sub-label">${escapeHtml(sub.title)}</span>
             `;
             sa.addEventListener("click", () => {
               activeId = sub.id;
               expandedIds.add(item.id);
+              saveExpanded(expandedIds);
               setTitleSmooth(`${item.title} • ${sub.title}`);
               portalFrame.classList.remove("ready");
               portalFrame.style.display = "block";
@@ -945,7 +1046,11 @@
             sDelBtn.addEventListener("click", async (e) => {
               e.stopPropagation();
               if (!isAdmin) return;
-              const updatedParent = { ...item, children: (item.children || []).filter(c => c.id !== sub.id) };
+              const updatedParent = {
+                ...item,
+                children: (item.children || []).filter(c => c.id !== sub.id),
+                updatedAt: Date.now()
+              };
               links = links.map(x => x.id === item.id ? updatedParent : x);
               if (activeId === sub.id) { activeId = item.id; syncViewer(); }
               render();
@@ -995,7 +1100,7 @@
       if (!title || !url) return;
 
       const existing = links.find(item => item.id === id);
-      const updated = { id, title, url, badge, children: existing?.children || [] };
+      const updated = { id, title, url, badge, updatedAt: Date.now(), children: existing?.children || [] };
       links = links.map(item => item.id === id ? updated : item);
       if (activeId === id) syncViewer();
       editModal.classList.remove("show");
@@ -1018,17 +1123,20 @@
 
       let nextChildren;
       if (subId) {
-        nextChildren = (parent.children || []).map(c => c.id === subId ? { id: subId, title, url, badge } : c);
+        nextChildren = (parent.children || []).map(c =>
+          c.id === subId ? { id: subId, title, url, badge, updatedAt: Date.now() } : c
+        );
         if (activeId === subId) setTitleSmooth(`${parent.title} • ${title}`);
       } else {
-        const newSub = { id: "sub_" + Date.now(), title, url, badge };
+        const newSub = { id: "sub_" + Date.now(), title, url, badge, updatedAt: Date.now() };
         nextChildren = [...(parent.children || []), newSub];
         activeId = newSub.id;
       }
 
-      const updatedParent = { ...parent, children: nextChildren };
+      const updatedParent = { ...parent, children: nextChildren, updatedAt: Date.now() };
       links = links.map(x => x.id === parentId ? updatedParent : x);
       expandedIds.add(parentId);
+      saveExpanded(expandedIds);
       subModal.classList.remove("show");
       if (!subId) syncViewer();
       render();
@@ -1048,7 +1156,7 @@
       const badge = makeBadge(document.getElementById("newBadge").value, title);
       if (!title || !url) return;
 
-      const newItem = { id: "lnk_" + Date.now(), title, url, badge, children: [] };
+      const newItem = { id: "lnk_" + Date.now(), title, url, badge, updatedAt: Date.now(), children: [] };
       links.push(newItem);
       activeId = newItem.id;
       syncViewer();
@@ -1091,8 +1199,17 @@
     backdrop.addEventListener("click", closeSidebar);
     filterInput.addEventListener("input", render);
 
+    exportJsonBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(JSON.stringify(links, null, 2));
+        syncStatus.textContent = "JSON Disalin";
+      } catch {
+        syncStatus.textContent = "Gagal Salin";
+      }
+    });
+
     reloadBtn.addEventListener("click", () => {
-      fetchCloudLinks();
+      fetchCloudLinks(true);
       if (portalFrame.src) loadFrameSmooth(portalFrame.src);
     });
 
@@ -1101,6 +1218,7 @@
       links = [];
       activeId = "";
       expandedIds.clear();
+      saveExpanded(expandedIds);
       syncViewer();
       render();
       await mutateCloud("clear");
@@ -1108,7 +1226,7 @@
 
     syncViewer();
     render();
-    fetchCloudLinks();
+    fetchCloudLinks(true);
     setInterval(fetchCloudLinks, SYNC_INTERVAL_MS);
   </script>
 </body>

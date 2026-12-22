@@ -29,7 +29,7 @@
       --font-body: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
     html, body {
       height: 100%;
@@ -258,8 +258,88 @@
     .menu-btn { display: none; }
 
     .current-title { font-family: var(--font-display); font-size: 16px; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: opacity 0.22s ease, transform 0.25s var(--ease-smooth); }
-    .status-pill { font-family: var(--font-display); font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); background: rgba(255, 255, 255, 0.82); border: 1px solid rgba(2, 132, 199, 0.28); padding: 4px 12px; border-radius: 999px; }
-    .sync-pill { font-size: 11px; font-weight: 600; color: var(--muted); background: rgba(255, 255, 255, 0.62); border: 1px solid var(--glass-border); padding: 4px 10px; border-radius: 999px; }
+
+    .datetime-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-family: var(--font-display); font-size: 11px; font-weight: 700; letter-spacing: 0.02em;
+      color: var(--ink); background: rgba(255, 255, 255, 0.84);
+      border: 1px solid rgba(2, 132, 199, 0.28); padding: 4px 12px; border-radius: 999px;
+      white-space: nowrap; font-variant-numeric: tabular-nums;
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.07);
+    }
+    .datetime-pill .clock-dot {
+      width: 6px; height: 6px; border-radius: 999px; background: #0284c7;
+      animation: pulseRing 2s ease-out infinite;
+    }
+
+    .sync-pill {
+      position: relative; overflow: hidden;
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 11px; font-weight: 700; color: var(--muted);
+      background: rgba(255, 255, 255, 0.72); border: 1px solid var(--glass-border);
+      padding: 4px 11px; border-radius: 999px; white-space: nowrap;
+      transition: color 0.25s ease, border-color 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
+    }
+    .sync-pill .sync-icon {
+      width: 12px; height: 12px; flex-shrink: 0;
+      transition: transform 0.3s var(--ease-smooth);
+    }
+    .sync-pill::after {
+      content: ""; position: absolute; inset: 0;
+      background: linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, 0.72) 50%, transparent 80%);
+      transform: translateX(-140%); pointer-events: none;
+    }
+
+    .sync-pill.is-synced {
+      color: #0369a1;
+      border-color: rgba(2, 132, 199, 0.38);
+      background: rgba(224, 242, 254, 0.85);
+      box-shadow: 0 0 0 0 rgba(2, 132, 199, 0.22);
+      animation: syncBreath 3.2s var(--ease-smooth) infinite;
+    }
+    .sync-pill.is-synced .sync-icon {
+      animation: syncOrbit 4.5s linear infinite;
+    }
+    .sync-pill.is-synced::after {
+      animation: syncSweep 3.2s var(--ease-smooth) infinite;
+    }
+
+    .sync-pill.is-syncing {
+      color: #0284c7;
+      border-color: rgba(37, 99, 235, 0.52);
+      background: rgba(219, 234, 254, 0.94);
+      box-shadow: 0 0 14px rgba(2, 132, 199, 0.22);
+    }
+    .sync-pill.is-syncing .sync-icon {
+      animation: syncSpin 0.85s linear infinite;
+    }
+    .sync-pill.is-syncing::after {
+      animation: syncSweep 1.1s linear infinite;
+    }
+
+    .sync-pill.is-error {
+      color: var(--danger);
+      border-color: rgba(220, 38, 38, 0.35);
+      background: rgba(254, 242, 242, 0.9);
+    }
+
+    @keyframes syncSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    @keyframes syncOrbit {
+      0%, 72% { transform: rotate(0deg); }
+      86% { transform: rotate(180deg); }
+      100% { transform: rotate(360deg); }
+    }
+    @keyframes syncSweep {
+      0%, 60% { transform: translateX(-140%); }
+      100% { transform: translateX(150%); }
+    }
+    @keyframes syncBreath {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(2, 132, 199, 0); }
+      50% { box-shadow: 0 0 0 4px rgba(2, 132, 199, 0.14); }
+    }
 
     iframe#portalFrame { flex: 1; width: 100%; height: 100%; border: none; background: rgba(255, 255, 255, 0.96); display: none; opacity: 0; transition: opacity 0.35s var(--ease-smooth); }
     iframe#portalFrame.ready { opacity: 1; }
@@ -305,7 +385,7 @@
       .viewer-card { border-radius: 0; border: none; }
       .collapse-btn { display: none; }
       .menu-btn { display: inline-block; }
-      .sync-pill { display: none; }
+      .datetime-pill { font-size: 10.5px; padding: 4px 9px; }
     }
   </style>
 </head>
@@ -369,8 +449,19 @@
             <div class="current-title" id="currentTitle">Kanvas Sedia</div>
           </div>
           <div class="topbar-right">
-            <span class="sync-pill" id="syncStatus">Lokal Sahaja</span>
-            <span class="status-pill">Kanvas Tunggal</span>
+            <span class="sync-pill" id="syncStatus" role="status" aria-live="polite">
+              <svg class="sync-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12a9 9 0 0 0-15.5-6.36L3 8" />
+                <path d="M3 3v5h5" />
+                <path d="M3 12a9 9 0 0 0 15.5 6.36L21 16" />
+                <path d="M21 21v-5h-5" />
+              </svg>
+              <span class="sync-text">Lokal Sahaja</span>
+            </span>
+            <span class="datetime-pill" id="dateTimePill" aria-label="Tarikh dan masa semasa">
+              <span class="clock-dot" aria-hidden="true"></span>
+              <span id="dateTimeText">--</span>
+            </span>
           </div>
         </div>
 
@@ -563,6 +654,8 @@
     const emptyViewer = document.getElementById("emptyViewer");
     const currentTitle = document.getElementById("currentTitle");
     const syncStatus = document.getElementById("syncStatus");
+    const syncTextEl = syncStatus.querySelector(".sync-text");
+    const dateTimeTextEl = document.getElementById("dateTimeText");
     const filterInput = document.getElementById("filterInput");
     const sidebar = document.getElementById("sidebar");
     const backdrop = document.getElementById("backdrop");
@@ -587,6 +680,31 @@
     const subModalDesc = document.getElementById("subModalDesc");
     const subForm = document.getElementById("subForm");
     const cancelSub = document.getElementById("cancelSub");
+
+    function updateDateTime() {
+      const now = new Date();
+      const dateStr = now.toLocaleDateString("ms-MY", {
+        weekday: "short",
+        day: "2-digit",
+        month: "short",
+        year: "numeric"
+      });
+      const timeStr = now.toLocaleTimeString("ms-MY", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: false
+      });
+      dateTimeTextEl.textContent = `${dateStr} • ${timeStr}`;
+    }
+
+    function setSyncState(text, state = "idle") {
+      syncTextEl.textContent = text;
+      syncStatus.classList.remove("is-synced", "is-syncing", "is-error");
+      if (state === "synced") syncStatus.classList.add("is-synced");
+      else if (state === "syncing") syncStatus.classList.add("is-syncing");
+      else if (state === "error") syncStatus.classList.add("is-error");
+    }
 
     function closeSidebar() { sidebar.classList.remove("open"); backdrop.classList.remove("show"); }
 
@@ -643,7 +761,6 @@
     function mergeCloudWithLocal(cloudList) {
       const normalized = normalizeLinks(cloudList);
       const localMap = new Map(links.map(x => [x.id, x]));
-      // Jika ada perubahan lokal yang lebih baru dalam 20 saat terakhir, kekalkan children/item lokal
       if (Date.now() - lastMutationTime < 20000) {
         return links;
       }
@@ -661,13 +778,13 @@
 
     async function fetchCloudLinks(force = false) {
       if (!SYNC_API_URL) {
-        syncStatus.textContent = "Lokal Sahaja";
+        setSyncState("Lokal Sahaja", "idle");
         return;
       }
       if (isAdmin || isMutating) return;
       if (!force && Date.now() - lastMutationTime < 15000) return;
 
-      syncStatus.textContent = "Menyegerak...";
+      setSyncState("Menyegerak...", "syncing");
       try {
         const res = await fetch(`${SYNC_API_URL}?action=list&_=${Date.now()}`, { cache: "no-store" });
         const data = await res.json();
@@ -680,24 +797,24 @@
             syncViewer();
           }
           render();
-          syncStatus.textContent = "Disegerak";
+          setSyncState("Disegerak", "synced");
         } else {
-          syncStatus.textContent = "Ralat Sync";
+          setSyncState("Ralat Sync", "error");
         }
       } catch {
-        syncStatus.textContent = "Mod Cache";
+        setSyncState("Mod Cache", "error");
       }
     }
 
     async function mutateCloud(action, extra = {}) {
       saveCache(links);
       if (!SYNC_API_URL) {
-        syncStatus.textContent = "Lokal Sahaja";
+        setSyncState("Lokal Sahaja", "idle");
         return;
       }
       isMutating = true;
       lastMutationTime = Date.now();
-      syncStatus.textContent = "Menyimpan...";
+      setSyncState("Menyimpan...", "syncing");
       try {
         const payloadLinks = normalizeLinks(links);
         const res = await fetch(SYNC_API_URL, {
@@ -714,23 +831,22 @@
         const rawList = Array.isArray(data?.links) ? data.links : (Array.isArray(data?.data) ? data.data : null);
         if (data && data.ok && rawList) {
           const serverNormalized = normalizeLinks(rawList);
-          // Lindungi sub-pautan jika Apps Script tidak memulangkan children_json dengan betul
           const hasAnyServerChildren = serverNormalized.some(x => (x.children || []).length > 0);
           const hasAnyLocalChildren = payloadLinks.some(x => (x.children || []).length > 0);
           if (hasAnyLocalChildren && !hasAnyServerChildren && action !== "clear") {
             links = payloadLinks;
-            syncStatus.textContent = "Lokal (Semak GAS)";
+            setSyncState("Lokal (Semak GAS)", "error");
           } else {
             links = serverNormalized;
-            syncStatus.textContent = "Disegerak";
+            setSyncState("Disegerak", "synced");
           }
           saveCache(links);
           render();
         } else {
-          syncStatus.textContent = data?.error ? `Ralat: ${data.error}` : "Semak PIN";
+          setSyncState(data?.error ? `Ralat: ${data.error}` : "Semak PIN", "error");
         }
       } catch {
-        syncStatus.textContent = "Ralat Simpan";
+        setSyncState("Ralat Simpan", "error");
       } finally {
         isMutating = false;
       }
@@ -1202,9 +1318,9 @@
     exportJsonBtn.addEventListener("click", async () => {
       try {
         await navigator.clipboard.writeText(JSON.stringify(links, null, 2));
-        syncStatus.textContent = "JSON Disalin";
+        setSyncState("JSON Disalin", "synced");
       } catch {
-        syncStatus.textContent = "Gagal Salin";
+        setSyncState("Gagal Salin", "error");
       }
     });
 
@@ -1224,6 +1340,8 @@
       await mutateCloud("clear");
     });
 
+    updateDateTime();
+    setInterval(updateDateTime, 1000);
     syncViewer();
     render();
     fetchCloudLinks(true);
